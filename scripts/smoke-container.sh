@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 image=${1:?Pass the locally built runtime image}
-container=$(docker run --detach --rm -e MAIL_REVIEW_DEMO=1 "$image")
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+labels=()
+if [[ $(dirname "$root") == "$HOME/.t3/worktrees/inbox-walk" ]]; then
+  labels=(--label "io.bytefleet.worktree=$root" --label io.bytefleet.lifecycle=disposable)
+fi
+container=$(docker run --detach --rm "${labels[@]}" -e MAIL_REVIEW_DEMO=1 "$image")
 trap 'docker stop "$container" >/dev/null' EXIT
 for attempt in $(seq 1 30); do
   if docker exec "$container" node -e "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
